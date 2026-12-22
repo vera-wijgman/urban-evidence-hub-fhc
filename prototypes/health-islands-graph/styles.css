@@ -1,0 +1,86 @@
+/* 1. Graph Hub shell. Shared typography, palette and controls come from the site. */
+.graph-prototype {
+  --graph-faded-bubble: .18;
+  --graph-faded-arrow: .16;
+}
+.graph-prototype .download { white-space: nowrap; font-size: 12px; }
+.graph-workspace .filters { max-height: 760px; overflow-y: auto; }
+.prototype-filter-header { align-items: center; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.prototype-filter-header h2 { font-size: 14px; }
+.connection-toggle { position: relative; display: flex; gap: 6px; align-items: center; cursor: pointer; color: var(--muted); font-size: 10px; }
+.connection-toggle input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch-track { width: 28px; height: 16px; background: var(--line); border-radius: 10px; pointer-events: none; }
+.switch-track::after { content: ''; display: block; width: 12px; height: 12px; margin: 2px; border-radius: 50%; background: var(--paper); }
+.connection-toggle input:checked + .switch-track { background: var(--accent); }
+.connection-toggle input:checked + .switch-track::after { transform: translateX(12px); }
+.connection-toggle input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.graph-prototype .bucket-filters .bucket { display: flex; align-items: center; gap: 9px; }
+.graph-prototype .swatch { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }
+.graph-prototype .bucket .number { margin-left: auto; color: var(--muted); font-size: 10px; }
+.graph-prototype .bucket input { margin-left: 0; }
+.tag-checkbox { display: flex; gap: 8px; align-items: center; padding: 7px 0; font-size: 11px; cursor: pointer; }
+.tag-checkbox small { margin-left: auto; color: var(--muted); }
+.tag-checkbox input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; }
+
+/* 2. Plain graph canvas and compact round evidence groups. */
+.canvas-panel { position: relative; height: max(540px, 65svh); min-width: 0; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.canvas-title { position: absolute; top: 20px; left: 22px; z-index: 1; pointer-events: none; }
+.canvas-title strong { display: block; font-size: 13px; font-weight: 600; }
+.canvas-title span { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+#knowledge-graph { width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#knowledge-graph.dragging { cursor: grabbing; }
+.cluster, .node { cursor: pointer; outline: none; }
+.cluster:focus-visible, .node:focus-visible { outline: none; }
+.cluster-boundary { fill-opacity: .16; stroke: none; }
+.cluster-title { font: 600 14px var(--font); fill: var(--ink); pointer-events: none; }
+.cluster-count { font: 11px var(--font); fill: var(--muted); pointer-events: none; }
+.cluster.selected .cluster-boundary, .cluster.previewed .cluster-boundary { fill-opacity: .25; stroke: #777777; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.node circle { stroke: none; }
+.node:hover circle, .node:focus circle { opacity: .8; }
+.node text { font: 12px var(--font); fill: var(--ink); text-anchor: middle; pointer-events: none; }
+.node .member-label { opacity: 0; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.node:hover .member-label, .node:focus .member-label { opacity: 1; }
+.relationship-arrow { stroke-width: 1.7; opacity: .8; pointer-events: none; vector-effect: non-scaling-stroke; }
+.cluster.unrelated, .node.unrelated { opacity: var(--graph-faded-bubble); }
+.relationship-arrow.unrelated { opacity: var(--graph-faded-arrow); }
+.cluster.dim, .node.dim { opacity: .07; }
+.tag-node, .tag-membership { pointer-events: none; }
+.tag-node circle { fill: var(--surface); stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tag-node text { fill: var(--muted); font: 12px var(--font); text-anchor: middle; }
+.tag-membership { stroke: var(--muted); stroke-width: 1; opacity: .3; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
+.tag-node.unrelated { opacity: var(--graph-faded-bubble); }
+.tag-membership.unrelated { opacity: .08; }
+
+/* 3. Lower-left zoom controls and relationship legend. */
+.graph-tools { position: absolute; bottom: 15px; left: 18px; z-index: 2; }
+.controls { display: flex; gap: 3px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.controls button, .graph-legend summary { padding: 7px 10px; background: transparent; color: var(--muted); font-size: 11px; }
+.controls button:hover, .graph-legend summary:hover { background: var(--surface); color: var(--ink); }
+#zoom { min-width: 36px; text-align: center; color: var(--muted); font-size: 10px; }
+.graph-legend { position: relative; }
+.graph-legend summary { cursor: pointer; list-style: none; }
+.graph-legend summary::-webkit-details-marker { display: none; }
+#relationship-legend { position: absolute; bottom: calc(100% + 12px); left: 0; min-width: 205px; padding: 12px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 16px #19253412; }
+.relationship-key { display: flex; align-items: center; gap: 8px; margin: 8px 0; white-space: nowrap; font-size: 11px; }
+.relationship-key > span:first-child { width: 22px; border-top-width: 2px; }
+.edge-count { margin: 7px 0 0 3px; color: var(--muted); font-size: 10px; pointer-events: none; }
+
+/* 4. Selected group links and item-specific previews use the shared site drawer. */
+#detail-preview { margin: 14px 0; overflow: auto; border-radius: var(--radius); }
+#detail-preview img, #detail-preview video { display: block; width: 100%; max-height: 300px; object-fit: contain; }
+#detail-preview iframe { width: 100%; height: 300px; border: 0; background: var(--surface); }
+#detail-preview pre { white-space: pre-wrap; font: 12px/1.5 var(--font); }
+#detail-preview table { border-collapse: collapse; font-size: 10px; }
+#detail-preview td { padding: 5px; border: 1px solid var(--line); }
+#detail-preview .file-open { display: block; }
+
+/* 5. Mobile shell keeps the graph usable beside collapsible filters. */
+@media (max-width: 680px) {
+  .graph-workspace .filters { max-height: 320px; padding-bottom: 20px; }
+  .graph-prototype .hub-content { padding: 20px; }
+  .canvas-panel { height: 560px; }
+  .canvas-title span { max-width: 230px; }
+  .graph-tools { left: 10px; }
+  .controls button, .graph-legend summary { padding: 7px; }
+  #relationship-legend { left: auto; right: 0; }
+}

@@ -3,17 +3,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { filterEvidence, readFilters, extensionOf, projectAttachments } from '../js/evidence.js';
-import { buckets, tagGroups } from '../js/content.js';
+import { buckets, tagGroups, configureStudios } from '../js/content.js';
+import { prepareEvidence } from '../js/studios.js';
 
 const fixture = [
-  { id: 'a', title: 'Tree shade', description: 'Cooling streets', bucket: 'Research', tags: ['Environment', 'Map', 'Meso'], files: [], date: '2026-01-01' },
-  { id: 'b', title: 'Daily journeys', description: 'Walking routes', bucket: 'Analysis', tags: ['Mobility', 'Map', 'Micro'], files: [], date: '2026-02-01' },
-  { id: 'c', title: 'Resident voices', description: 'Cooling streets', bucket: 'Research', tags: ['Environment', 'Interview / survey', 'Micro'], files: [], date: '' },
+  { id: 'a', title: 'Tree shade', description: 'Cooling streets', bucket: 'Research', knowledgeDomain: 'Environment and Climate', tags: ['Environment and Climate', 'Map', 'Meso'], files: [], date: '2026-01-01' },
+  { id: 'b', title: 'Daily journeys', description: 'Walking routes', bucket: 'Analysis', knowledgeDomain: 'Mobility and Accessibility', tags: ['Mobility and Accessibility', 'Map', 'Micro'], files: [], date: '2026-02-01' },
+  { id: 'c', title: 'Resident voices', description: 'Cooling streets', bucket: 'Research', knowledgeDomain: 'Environment and Climate', tags: ['Environment and Climate', 'Interview / survey', 'Micro'], files: [], date: '' },
 ];
 const filters = values => ({ q: '', sort: 'title', buckets: [], include: [], exclude: [], ...values });
 
 test('tags combine as OR within a category, AND across categories, with exclusions taking precedence', () => {
-  const result = filterEvidence(fixture, filters({ include: ['Environment', 'Mobility', 'Map'], exclude: ['Micro'] }));
+  const result = filterEvidence(fixture, filters({ include: ['Environment and Climate', 'Mobility and Accessibility', 'Map'], exclude: ['Micro'] }));
   assert.deepEqual(result.map(item => item.id), ['a']);
 });
 
@@ -48,9 +49,11 @@ test('project files include every attachment in bucket order, then alphabetical 
 
 test('published evidence has unique IDs, valid metadata, safe files and existing thumbnails', async () => {
   const data = JSON.parse(await readFile(new URL('../data/evidence.json', import.meta.url)));
+  prepareEvidence(data.items);
+  configureStudios(data.items);
   const ids = new Set(data.items.map(item => item.id));
   assert.equal(ids.size, data.items.length);
-  const tags = new Set(Object.values(tagGroups).flat());
+  const tags = new Set([...Object.values(tagGroups).flat(), ...data.knowledgeDomains.flatMap(domain => domain.subdomains)]);
   const rows = new Set();
   for (const item of data.items) {
     assert.ok(item.title && buckets.includes(item.bucket), `Invalid record ${item.id}`);

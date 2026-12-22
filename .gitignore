@@ -21,6 +21,16 @@
 
 # Website build and browser QA artifacts
 /dist/
+/dist-layers/
 /dist-cloudflare/
+/student-tools/*/node_modules/
+/student-tools/*/dist/
 /.playwright-cli/
 __pycache__/
+
+# Credentials stay in local environments or hosting secrets, never Git.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*

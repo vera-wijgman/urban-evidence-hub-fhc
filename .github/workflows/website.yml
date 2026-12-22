@@ -1,0 +1,62 @@
+name: Build and publish website
+
+# Publishing is manual so a source update cannot replace the live draft by accident.
+on:
+  push:
+    branches: [codex/website-v2]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build only, publish a review preview, or update the live draft
+        type: choice
+        default: build
+        options: [build, preview, production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ inputs.target || 'build' }}
+  cancel-in-progress: false
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: student-tools/pathfinder/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install locked dependencies
+        run: |
+          npm ci --prefix student-tools/pathfinder
+          python -m pip install openpyxl==3.1.5
+      - name: Check and build the holding page, website and tools
+        run: |
+          npm run check --prefix student-tools/pathfinder
+          npm test
+          python -m unittest discover -s tests -p 'test_*.py'
+          npm run build:cloudflare
+      - uses: actions/upload-artifact@v7
+        with:
+          name: website-with-holding-page
+          path: dist-cloudflare
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish to the existing Cloudflare Pages project
+        if: github.event_name == 'workflow_dispatch' && inputs.target != 'build'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_BRANCH: ${{ inputs.target == 'production' && 'main' || 'ueh-draft-review' }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Add the CLOUDFLARE_API_TOKEN repository secret first.'; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Add the CLOUDFLARE_ACCOUNT_ID repository secret first.'; exit 1; }
+          npx --yes wrangler@4.177.0 pages deploy dist-cloudflare --project-name urban-evidence-hub-coming-soon --branch "$PAGES_BRANCH"

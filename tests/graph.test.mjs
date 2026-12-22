@@ -9,10 +9,10 @@ import { filterEvidence, readFilters } from '../js/evidence.js';
 
 const catalogue = JSON.parse(fs.readFileSync(new URL('../data/evidence.json', import.meta.url)));
 const entries = frameworkEntries(catalogue.items);
-const data = { nodes: entries, links: catalogue.fileLinks, buckets: buckets.map(name => ({ name })) };
+const data = { nodes: entries, links: catalogue.fileLinks, itemGroups: true, buckets: buckets.map(name => ({ name })) };
 const modelContext = () => ({ HealthIslandsGraphModel: graphModel, window: { HEALTH_ISLANDS_DATA: data } });
 
-test('all 660 fixed file IDs map to exact catalogue attachments and 1,874 valid relationships', () => {
+test('all 660 fixed file IDs map to exact catalogue attachments and 4,222 valid relationships', () => {
   assert.equal(entries.length, 660);
   const ids = new Set(entries.map(entry => entry.id));
   assert.equal(ids.size, entries.length);
@@ -22,7 +22,7 @@ test('all 660 fixed file IDs map to exact catalogue attachments and 1,874 valid 
     assert.ok(entry.item.frameworkEvidenceIds.includes(entry.id));
     assert.ok(entry.file.fileUrl.startsWith('https://'));
   }
-  assert.equal(data.links.length, 1874);
+  assert.equal(data.links.length, 4222);
   assert.equal(new Set(data.links.map(link => JSON.stringify(link))).size, data.links.length);
   for (const link of data.links) {
     assert.ok(ids.has(link.source) && ids.has(link.target));
@@ -30,8 +30,11 @@ test('all 660 fixed file IDs map to exact catalogue attachments and 1,874 valid 
     assert.ok(relationshipTypes.some(type => type.id === link.type));
   }
   const model = graphModel.buildGraph(data);
-  assert.equal(model.clusters.length, 296);
-  assert.equal(model.arrows.length, 48);
+  assert.equal(model.clusters.length, 123);
+  assert.equal(model.arrows.length, 137);
+  for (const [project, count] of [['Health Islands', 44], ['Living Superblocks', 55], ['Responsive Neighbourhood', 38]]) {
+    assert.equal(model.arrows.filter(arrow => arrow.sourceGroup.members[0].projects.some(name => name.startsWith(project))).length, count);
+  }
 });
 
 test('file filters use that file’s metadata rather than sibling tags', () => {
@@ -68,14 +71,17 @@ test('new spoken connections replace the two superseded paths with their intende
   const has = (source, target, type = 'informs') => model.arrows.some(arrow =>
     arrow.sourceGroup.name === source && arrow.targetGroup.name === target && arrow.type === type);
   for (const name of ['Individual design Vera - Promotion', 'Individual design Cas - Protection', 'Individual design Milana - Facilitation']) {
-    assert(has(name, 'Integration'));
+    assert(has(name, 'Integrated design framework'));
     assert(!has(name, 'Design vision map'));
     assert(has('Prioritized intervention locations', name));
   }
-  assert(has('Integration', 'Design vision map'));
-  assert(has('timeline', 'Wijkgedachte', 'supports'));
-  assert(has('Wijkgedachte', 'Conclusions: city, district and neighbourhood'));
-  assert(has('Wijkgedachte', 'Opportunities: city, district and neighbourhood'));
+  assert(has('Integrated design framework', 'Design vision map'));
+  // The revised framework combines these two files; their exact supporting link remains.
+  const timeline = entries.find(entry => entry.title === 'Timeline');
+  const wijkgedachte = entries.find(entry => entry.title === 'Wijkgedachte');
+  assert(catalogue.fileLinks.some(link => link.source === timeline.id && link.target === wijkgedachte.id && link.type === 'supports'));
+  assert(has('Historical and urban context', 'Conclusions: city, district and neighbourhood'));
+  assert(has('Historical and urban context', 'Opportunities: city, district and neighbourhood'));
   assert(has('Opportunities: city, district and neighbourhood', 'Conclusion maps'));
   assert(has('Conclusion diagrams', 'Conclusion maps', 'supports'));
   assert(!has('Conclusion maps', 'Conclusion diagrams'));
@@ -130,9 +136,14 @@ test('different relationship types and reverse directions do not disappear durin
   assert.equal(model.arrows.find(arrow => arrow.type === 'evaluates').sourceGroup.name, 'Two');
 });
 
-test('relationship layout is deterministic, keeps title clearance and avoids arrow/bubble intersections', () => {
+test('original Health Islands layout keeps its clearance and compactness baseline', () => {
   const context = modelContext();
-  const data = context.window.HEALTH_ISLANDS_DATA;
+  // Keep this regression fixture independent of later editorial regroupings and layers.
+  // The new layered geometry has separate collision, compactness and reflow tests.
+  const baseline = JSON.parse(fs.readFileSync(new URL('../outputs/domain-framework-2026-12-16/evidence-before-release.json', import.meta.url)));
+  const nodes = frameworkEntries(baseline.items).filter(entry => entry.projects.some(name => name.startsWith('Health Islands')));
+  const ids = new Set(nodes.map(entry => entry.id));
+  const data = { nodes, links: baseline.fileLinks.filter(link => ids.has(link.source) && ids.has(link.target)) };
   const model = context.HealthIslandsGraphModel.buildGraph(data);
   const second = context.HealthIslandsGraphModel.buildGraph(data);
   const neighbours = new Map(model.clusters.map(group => [group, new Set()]));

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hub · Graph · Studio 2026 prototype</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../assets/theme.css">
+  <link rel="stylesheet" href="../../styles.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="graph-prototype">
+  <!-- The same header and Hub bar as the main site; only this prototype mounts the graph. -->
+  <header class="site-header">
+    <a class="brand" href="../../index.html#/home"><span class="logo-space" aria-hidden="true"></span><span>Urban Evidence Hub</span></a>
+    <button id="menu-button" class="menu-button" aria-controls="main-nav" aria-expanded="false" type="button">Menu</button>
+    <nav id="main-nav" aria-label="Main navigation">
+      <a href="../../index.html#/home" data-page="home">Home</a>
+      <div class="hub-nav is-open">
+        <a id="hub-link" href="#graph" data-page="hub" aria-current="page">Hub</a>
+        <div id="hub-bar" class="hub-subnav" aria-label="Hub views">
+          <div class="hub-subnav-links">
+            <a href="#graph" aria-current="page">Graph</a>
+            <a href="../../index.html#/hub/grid">Grid</a>
+            <a href="../../index.html#/hub/list">List</a>
+          </div>
+        </div>
+      </div>
+      <a href="../../index.html#/projects">Projects</a>
+      <a href="../../index.html#/publications">Publications</a>
+      <a href="../../index.html#/partners">Partners</a>
+    </nav>
+    <form id="site-search" class="search-field" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+      <label class="sr-only" for="global-search">Search evidence</label>
+      <input id="global-search" type="search" placeholder="Search the hub…">
+    </form>
+  </header>
+
+  <main id="graph" class="hub-page">
+    <header class="hub-header">
+      <h1>Hub</h1>
+      <p>Explore the evidence and the connections between research, analysis and design.</p>
+    </header>
+    <div class="hub-layout graph-workspace">
+      <!-- Prototype controls match the site's shared filter styles. -->
+      <aside class="filters" aria-label="Evidence filters">
+        <div class="filter-heading prototype-filter-header">
+          <h2>Filters</h2>
+          <label class="connection-toggle" title="Show bubbles without incoming or outgoing links">
+            <span>Unconnected</span>
+            <input id="show-unconnected" type="checkbox" role="switch" aria-label="Show unconnected evidence" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="filter-heading"><h2>Evidence buckets</h2><button id="reset-filters" class="text-button" type="button">Reset</button></div>
+        <div id="buckets" class="bucket-filters"></div>
+        <div class="filter-heading tag-heading"><h2>Show tags in graph</h2></div>
+        <p class="filter-help">Check a tag to show its node and connections to evidence bubbles.</p>
+        <div id="tag-controls"></div>
+      </aside>
+
+      <div class="hub-content">
+        <div class="hub-toolbar">
+          <form id="evidence-search" class="search-field" role="search">
+            <label class="sr-only" for="search">Search evidence</label><span aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="Search evidence…">
+            <button class="search-submit" type="submit">Search</button>
+          </form>
+          <a class="text-link download" href="../../outputs/health-islands-edge-test/Framework%20table%20-%20Studio%202026%20and%202027.xlsx" download>Framework table · Studio 2026 ↗</a>
+        </div>
+        <p id="count" class="result-count" aria-live="polite"></p>
+        <section class="canvas-panel" aria-label="Evidence graph">
+          <div class="canvas-title"><strong id="view-title">Evidence groups</strong><span>Hover to trace a chain · Click to pin · Click outside the chain to return</span></div>
+          <svg id="knowledge-graph" aria-label="Studio 2026 evidence graph">
+            <defs id="arrow-markers"></defs>
+            <g id="world"><g id="tag-links"></g><g id="clusters"></g><g id="links"></g><g id="nodes"></g><g id="tag-nodes"></g></g>
+          </svg>
+          <!-- Relationship key stays beside the zoom controls, outside the filter menu. -->
+          <div id="graph-tools" class="graph-tools">
+            <div class="controls" aria-label="Graph view controls">
+              <button id="fit" type="button">Fit all</button>
+              <button id="minus" type="button" aria-label="Zoom out">−</button>
+              <output id="zoom">100%</output>
+              <button id="plus" type="button" aria-label="Zoom in">+</button>
+              <details class="graph-legend"><summary>Legend</summary><div id="relationship-legend"></div></details>
+            </div>
+            <p id="edge-count" class="edge-count" aria-live="polite"></p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- Styled like the site's shared drawer; evidence previews remain lazy. -->
+  <aside id="detail" class="detail-panel" aria-label="Evidence details" hidden>
+    <div class="detail-top"><span id="detail-context" class="eyebrow">Evidence details</span><button id="close" class="close-detail" type="button" aria-label="Close evidence details">×</button></div>
+    <h2 id="detail-title"></h2><p id="detail-group" class="muted"></p>
+    <div id="detail-preview" hidden></div>
+    <section id="description-section" class="detail-section"><h3>Description</h3><p id="detail-description"></p></section>
+    <section id="metadata-section" class="detail-section"><h3>Metadata</h3><dl id="detail-metadata" class="metadata"></dl></section>
+    <section id="tags-section" class="detail-section"><h3>Tags</h3><div id="detail-tags" class="detail-tags"></div></section>
+    <div id="detail-links"></div>
+  </aside>
+  <script src="data.js"></script>
+  <script src="tag-groups.js"></script>
+  <script src="graph-model.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

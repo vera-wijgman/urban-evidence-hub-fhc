@@ -2,8 +2,10 @@
 
 Hub → Graph now uses the completed compact prototype, the consolidated 660-entry
 framework and the website's shared header, filters, theme and detail drawer.
-The snapshot has 300 catalogue records, 660 exact file IDs, 296 bubbles,
-1,874 file relationships and 48 aggregated graph arrows.
+The snapshot has 300 catalogue records, 660 exact file IDs, 123 decision groups,
+4,222 file relationships and 137 aggregated decision arrows across the three projects.
+The knowledge layer adds six main domains and 29 subdomains around 434 smaller
+item nodes (87 combined collections and 347 standalone files).
 
 ## Runtime code map
 
@@ -12,41 +14,62 @@ The snapshot has 300 catalogue records, 660 exact file IDs, 296 bubbles,
 | `js/graph.js` | Scoped mounted SVG, graph interactions, visibility/tag controls and lifecycle cleanup |
 | `js/graph-model.js` | Compact rings, neighbour-aware placement, safe contraction, project-scoped bubbles, direct connections and optional tag positions |
 | `js/graph-data.js` | Individual file identities/attachment references and nonempty typed relationship sections |
+| `js/graph-layout.js` | Compact visible project clouds, using invisible bounds to fit the shared canvas |
+| `js/studios.js` | Studio/year labels and legacy author/project aliases |
+| `js/graph-layers.js` | Optional small-item rings, shared knowledge-domain nodes and layer-specific focus |
+| `js/graph-layer-layout.js` | Layer-aware compact layouts and nearby domain/subdomain hubs |
 | `app.js` | Hub shell/filter URLs, graph mounting and one shared drawer renderer for Graph, Grid and Projects |
 | `assets/graph.css` | Graph-scoped visuals and controls; no duplicate header or drawer styling |
 | `assets/theme.css`, `js/content.js` | Shared palette/fade tokens, tag categories and relationship labels/line types |
 | `data/evidence.json` | Published catalogue/file snapshot, attachment URLs and directed edges |
-| `scripts/import-framework.py` | Read-only workbook import, exact-file mapping and validation before writing |
+| `scripts/import-framework.py` | Header-based workbook import, separate item/node groups and optional standalone file registry from the review table |
 
 ## Data and selection contract
 
-The authoritative local workbook is
-`outputs/health-islands-edge-test/Framework table - Studio 2026 and 2027.xlsx`.
+The importer reads `Decision chain group` as the process group, `Item group name`
+as the small topic and `Knowledge subdomain` as its knowledge assignment. The
+**Knowledge domains** worksheet defines the parent domains in row 5 (from column
+B) and their subdomains below, starting at row 6. Every import derives the parent
+from this worksheet and validates assignments. The JSON carries the complete
+`knowledgeDomains` overview plus per-file `knowledgeDomain`/`knowledgeSubdomain`.
+Names are never maintained separately in website code. Older snapshots without
+these fields retain their legacy behavior. Both layer buttons default to on.
+
+The authoritative workbook is configured in `scripts/framework-source.json`, now
+`outputs/website-update-2026-12-22/Framework table.xlsx`.
+Its column D holds subdomains; the process grouping is preserved in BL after
+removing the obsolete urban-category columns.
 Studio 2026 contains all fixed IDs and outgoing Informs/Supports/Evaluates targets;
 Studio 2027 retains the same two header rows. Do not rerun historical reset/merge
-scripts or replace it with the 239-entry Health Islands test.
+scripts or replace it with the older Health Islands-only workbooks.
 
 The 300 existing catalogue records retain their IDs and published file URLs.
 Each attachment has `framework` metadata: its fixed ID, original title, group,
+`studioYear` and `studioSheet` read from its worksheet name,
 buckets, own tags/authors/projects, description/source and optional lightweight
 preview excerpt. Its current `row` controls display order only, never identity.
 `frameworkEvidenceIds` maps catalogue records to these file identities.
-`fileLinks` preserves all 1,874 exact file edges, including links inside the same
-catalogue card. `links` is the separate 66-edge catalogue aggregation.
+`fileLinks` preserves all 4,222 exact file edges, including links inside the same
+catalogue card. `links` is the separate 1,236-edge catalogue aggregation.
 
 `frameworkEntries` derives graph nodes without maintaining a second metadata
 snapshot. `mountGraph(container, { evidence, links, filters, controls, drawer,
 onSelect, onClear, onCount })` receives the full file collection. Shared filters
 apply to individual file metadata. The controller exposes `select(id, focus)`,
-`clear(notify)`, `update(filters)` and `destroy()`. The selection callback carries
+`clear(notify)`, `fit()`, `exitFullscreen()`, `fullscreen`, `update(filters)` and `destroy()`. The selection callback carries
 the bubble, optional exact file and group arrows to the shared drawer.
 
-The graph owns scoped canvas events, two abortable document listeners and one
-resize observer. Route teardown destroys them. Filter updates preserve positions,
-pan and zoom. The graph opens with connected evidence only. Unconnected starts
-off, and Clear all filters restores that default.
-Fit all can zoom far enough out to contain the complete collection when
-Unconnected is enabled. Layout geometry itself matches the prototype.
+The graph owns scoped canvas events, one abortable document listener and one
+resize observer. Route teardown destroys them. Filters, layers and viewport changes
+repack the visible evidence and fit it to the canvas. The Unconnected control has
+been removed. Connected evidence is shown by default; both layers off reveals
+all small items. Opening or closing the drawer preserves zoom, and a second
+Escape fits the graph. Visible projects are laid out independently using the
+existing bubble and arrow clearances, then packed to suit the canvas rectangle.
+The Direct links / Entire decision chain switch defaults to Direct links and sits
+beside the layer pills above the graph, with the search and fullscreen control.
+Full chains follow both directed traversals separately and stop at visited groups.
+The mode is saved with `chain=all` in the URL.
 
 The homepage uses `mountGraphPreview` with the same dataset and SVG geometry.
 It renders only connected bubbles, their member dots and real typed arrows. The
@@ -68,7 +91,8 @@ sidebars omit the duplicate file preview shown on the main stage.
    It is not a second maintained taxonomy or runtime dependency.
 
 All runtime modules in `js/` and styles in `assets/` are already included by
-the build allowlist. Workbooks, prototype pages, private originals and test tools
+the build allowlist. The active workbook alone is copied to `data/framework.xlsx`.
+Historical workbooks, prototype pages, private originals and test tools
 stay outside the public build. The original `prototypes/health-islands-graph/`
 and standalone HTML in `outputs/` remain local historical references.
 
@@ -80,9 +104,10 @@ and standalone HTML in `outputs/` remain local historical references.
 - All relationship arrows use `#909090`, with solid Informs, dashed Supports and
   dotted Evaluates lines. Arrowheads are 18 × 18 graph units. `refX=10` matches the
   triangle tip at `x=10`, keeping that tip on the target circle boundary.
-- Hover highlights the focused bubble and its direct incoming and outgoing
+- By default, hover highlights the focused bubble and its direct incoming and outgoing
   arrows. Clicking a bubble pins its highlight while the rest fades. Click
   blank canvas, close the drawer, or press Escape to clear it.
+  The scope switch optionally expands that highlight to the entire decision chain.
   Pan and zoom remain usable. Avoid traversing backwards and then forwards into
   unrelated sibling branches.
 - Bubble drawers show the bubble title, its member files and its nonempty
@@ -98,7 +123,7 @@ and standalone HTML in `outputs/` remain local historical references.
   bubble links refer to the connected bubble.
 - Keep the relationship legend visible at the lower right and Fit/zoom at the
   lower left. Use collapsible sections for evidence buckets and tag filters,
-  with the Unconnected switch in the filter header.
+  using the same Include/Exclude controls as every other filter. Buckets start collapsed.
 - Keep related bubbles close, place disconnected evidence separately, and verify
   initial straight arrows do not pass through unrelated bubbles. Preserve circle-boundary endpoints
   when dragging; the layout does not run a continuous animation.
@@ -120,9 +145,11 @@ IDs, legacy references, invalid targets and exact-file metadata after reordering
 With the local preview running, use Playwright CLI's `run-code` with
 `--filename=tests/browser/graph-flow.js`. The mounted website flow checks hover,
 pin/clear, exact member/linked-file selection, simplified panels, collapsible buckets,
-filters, pan/zoom, Unconnected, mobile modal behavior and Graph/Grid/Projects.
+filters, pan/zoom, mobile modal behavior and Graph/Grid/Projects. The current
+`tests/browser/website-expansion-flow.js` additionally covers fullscreen, Escape,
+fixed-size captions, tool/event pages, project filters and the revised navigation.
 It also counts abortable listeners through repeated route teardown/remount.
 Additional local verification checked dragging, circle-boundary arrow endpoints,
 pinned-over-hover behavior, faded/outside clicks and empty searches.
 
-This version is saved to GitHub and verified locally; no deployment is performed.
+See README for the holding-page and `/draft/` deployment workflow.

@@ -3,11 +3,18 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": { "node": "^20.19.0 || >=22.12.0" },
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
     "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "dev:graph": "npm run graph:refresh && node scripts/build.mjs && node scripts/serve.mjs --port 4175 --evidence outputs/knowledge-graph-draft/evidence.json",
+    "graph:refresh": "python scripts/import-framework.py \"outputs/knowledge-graph-draft/Framework table - graph draft.xlsx\" --output outputs/knowledge-graph-draft/evidence.json",
+    "graph:review": "python scripts/import-framework.py \"outputs/framework-review-2026-12-03/Review version framework table.xlsx\" --standalone --output outputs/framework-review-2026-12-03/evidence.json",
+    "dev:review": "npm run graph:review && node scripts/build.mjs && node scripts/serve.mjs --port 4176 --evidence outputs/framework-review-2026-12-03/evidence.json",
+    "graph:layers": "python scripts/import-framework.py --standalone --output outputs/website-update-2026-12-22/evidence.json",
+    "build:layers": "node scripts/build.mjs --output dist-layers --evidence outputs/website-update-2026-12-22/evidence.json",
+    "dev:layers": "npm run graph:layers && npm run build:layers && node scripts/serve.mjs --root dist-layers --port 4177",
     "test": "node --test tests/*.test.mjs"
   }
 }

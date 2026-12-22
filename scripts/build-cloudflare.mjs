@@ -25,6 +25,7 @@ const draftPolicy = await readFile(path.join(draft, '_headers'), 'utf8');
 const scopePolicy = (policy, route) => policy.trim().replace(/^\/\*\r?$/m, route);
 const holdingRoutes = ['/', ...holdingFiles.map((file) => `/${file}`)];
 const policies = holdingRoutes.map((route) => scopePolicy(holdingPolicy, route));
-policies.push(scopePolicy(draftPolicy, '/draft/*'));
+// Prefix every draft rule, including the narrower tool policies after the main policy.
+policies.push(draftPolicy.trim().replace(/^\/(.*)$/gm, '/draft/$1'));
 await writeFile(path.join(output, '_headers'), `${policies.join('\n\n')}\n`);
 console.log('Built the holding page and /draft/ in dist-cloudflare/.');

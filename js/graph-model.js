@@ -44,7 +44,7 @@ const graphModel = (() => {
     const membership = new Map();
     for (const entry of data.nodes) {
       // Different studios/projects may reuse a group title. File IDs remain global.
-      const projectScope = (entry.projects || []).join('|');
+      const projectScope = (entry.projects || []).join('|') || (entry.studioYear ? `Studio ${entry.studioYear}` : '');
       const key = entry.group ? `group:${projectScope ? projectScope + ':' : ''}${entry.group}` : entry.id;
       if (!groups.has(key)) {
         // Keep the source name for the established graph geometry and sorting.
@@ -95,7 +95,8 @@ const graphModel = (() => {
       const titleHalfWidth = Math.max(...group.titleLines.map(line => line.length)) * 3.6;
       const titleBottom = group.titleLines.length * 8 + 18;
       const titleClearance = Math.hypot(titleHalfWidth, titleBottom) + 14;
-      group.orbit = Math.max(48, titleClearance, group.members.length * layout.memberSpacing / (2 * Math.PI));
+      const slots = data.itemGroups ? new Set(group.members.map(entry => entry.itemGroup || entry.id)).size : group.members.length;
+      group.orbit = Math.max(48, titleClearance, slots * (data.itemGroups ? 28 : layout.memberSpacing) / (2 * Math.PI));
       group.radius = group.orbit + layout.bubblePadding;
       const angle = index * Math.PI * (3 - Math.sqrt(5));
       const distance = Math.sqrt(index) * 340;
@@ -104,6 +105,9 @@ const graphModel = (() => {
       group.vx = 0;
       group.vy = 0;
     });
+
+    // Mounted views arrange separate visible clouds themselves; avoid a redundant full solve.
+    if (data.skipLayout) return { clusters, arrows, membership };
 
     // Unlinked evidence does not participate in the spring solve. Packing it
     // separately keeps loading quick as new groups are added to the framework.
@@ -392,7 +396,28 @@ const graphModel = (() => {
     return { groups, arrows: links };
   }
 
-  return { buildGraph, wrapTitle, displayTitle, directConnections };
+  // Trace both directions independently so a shared predecessor does not add sibling branches.
+  function decisionChain(arrows, selectedKey) {
+    const groups = new Set([selectedKey]);
+    const links = new Set();
+    for (const backwards of [true, false]) {
+      const visited = new Set([selectedKey]);
+      const pending = [selectedKey];
+      while (pending.length) {
+        const key = pending.pop();
+        for (const arrow of arrows) {
+          if ((backwards ? arrow.target : arrow.source) !== key) continue;
+          links.add(arrow);
+          const neighbour = backwards ? arrow.source : arrow.target;
+          groups.add(neighbour);
+          if (!visited.has(neighbour)) { visited.add(neighbour); pending.push(neighbour); }
+        }
+      }
+    }
+    return { groups, arrows: links };
+  }
+
+  return { buildGraph, wrapTitle, displayTitle, directConnections, decisionChain };
 })();
 
 export default graphModel;

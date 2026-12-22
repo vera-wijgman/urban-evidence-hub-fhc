@@ -1,0 +1,163 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+@import "leaflet/dist/leaflet.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-panel: var(--panel);
+  --color-panel-alt: var(--panel-alt);
+  --color-route-active: var(--route-active);
+  --color-route-protective: var(--route-protective);
+  --color-route-safe: var(--route-safe);
+  --color-route-fast: var(--route-fast);
+  --color-route-personal: var(--route-personal);
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Lora", ui-serif, Georgia, serif;
+}
+
+:root {
+  /* Leaflet and mobile controls use layers up to 1000; dialogs must sit above them. */
+  --dialog-layer: 1100;
+  --radius: 0.75rem;
+  --background: #f0ece4;
+  --foreground: oklch(0.22 0.02 150);
+  --card: #ffffff;
+  --card-foreground: oklch(0.22 0.02 150);
+  --popover: #ffffff;
+  --popover-foreground: oklch(0.22 0.02 150);
+  --primary: oklch(0.52 0.09 150);
+  --primary-foreground: oklch(0.99 0.01 100);
+  --secondary: #f5f2ec;
+  --secondary-foreground: oklch(0.3 0.03 150);
+  --muted: #ece8e0;
+  --muted-foreground: oklch(0.5 0.02 150);
+  --accent: oklch(0.92 0.04 140);
+  --accent-foreground: oklch(0.3 0.05 150);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: #ddd6c7;
+  --input: #e3dccd;
+  --ring: oklch(0.52 0.09 150);
+  --panel: #ffffff;
+  --panel-alt: #ece8e0;
+  --route-active: #3a7d55;
+  --route-protective: #6a8a3a;
+  --route-safe: #2563a0;
+  --route-fast: #8a6a20;
+  --route-personal: #3ddc84;
+}
+
+.dark {
+  --background: oklch(0.18 0.02 150);
+  --foreground: oklch(0.96 0.01 90);
+  --card: oklch(0.22 0.02 150);
+  --card-foreground: oklch(0.96 0.01 90);
+  --popover: oklch(0.22 0.02 150);
+  --popover-foreground: oklch(0.96 0.01 90);
+  --primary: oklch(0.65 0.12 150);
+  --primary-foreground: oklch(0.15 0.02 150);
+  --secondary: oklch(0.28 0.02 150);
+  --secondary-foreground: oklch(0.96 0.01 90);
+  --muted: oklch(0.28 0.02 150);
+  --muted-foreground: oklch(0.7 0.02 150);
+  --accent: oklch(0.3 0.04 150);
+  --accent-foreground: oklch(0.96 0.01 90);
+  --destructive: oklch(0.6 0.22 25);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.65 0.12 150);
+  --panel: oklch(0.22 0.02 150);
+  --panel-alt: oklch(0.26 0.02 150);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+  }
+  h1, h2, h3 { font-family: var(--font-serif); letter-spacing: -0.01em; }
+}
+
+/* Leaflet container */
+.leaflet-container {
+  font-family: var(--font-sans);
+  background: #e8efe4;
+}
+
+/* Custom marker pin */
+.kr-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  border: 2px solid white;
+}
+.kr-pin > span {
+  transform: rotate(45deg);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@keyframes kr-wave {
+  0%, 100% { transform: rotate(-12deg); }
+  50% { transform: rotate(18deg); }
+}
+.kr-wave { transform-origin: 70% 80%; animation: kr-wave 1.6s ease-in-out infinite; }
+
+@keyframes kr-sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+.kr-sway { transform-origin: 50% 100%; animation: kr-sway 3s ease-in-out infinite; }
+
+@keyframes kr-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.kr-fade-in { animation: kr-fade-in 0.4s ease-out both; }
+
+@keyframes kr-pulse { 0% { box-shadow: 0 0 0 0 rgba(184,50,50,0.5); } 100% { box-shadow: 0 0 0 18px rgba(184,50,50,0); } }
+.kr-unsafe-pulse { animation: kr-pulse 1.8s ease-out infinite; }
+
+/* Permanent sensor reading badge on each POI */
+.leaflet-tooltip.kr-sensor-tip {
+  background: rgba(255,255,255,0.92);
+  border: 1px solid var(--border);
+  color: #1f2937;
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  white-space: nowrap;
+}
+.leaflet-tooltip.kr-sensor-tip::before { display: none; }

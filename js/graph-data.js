@@ -1,7 +1,7 @@
 // File identities are shared by Graph, catalogue drawers and project attachments.
 export function frameworkEntries(items) {
   return items.flatMap(item => item.files.flatMap((file, fileIndex) => file.framework
-    ? [{ ...file.framework, item, file, fileIndex, files: [file] }] : [])).sort((a, b) => a.row - b.row);
+    ? [{ ...file.framework, item, file, fileIndex, files: [file] }] : [])).sort((a, b) => (a.studioYear || 2026) - (b.studioYear || 2026) || a.row - b.row);
 }
 
 // Return only recorded links for this exact file, grouped by direction and type.

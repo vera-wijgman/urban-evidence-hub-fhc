@@ -1,0 +1,10 @@
+/* Stack the original simulator columns inside narrow embedded workspaces. */
+@media (max-width: 760px) {
+  nav { flex-wrap: wrap; gap: 12px; }
+  .layout, .master { grid-template-columns: minmax(0, 1fr); }
+  .master { height: auto; gap: 16px; }
+  .master > * { min-width: 0; }
+  .left-col { padding-right: 0; }
+  .map-wrap { flex: none; height: 300px; }
+  .scores-col { position: static; }
+}

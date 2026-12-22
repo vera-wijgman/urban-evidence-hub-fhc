@@ -8,7 +8,7 @@
   --line: #e2e6e9;
   /* Blue sampled from the logo's lower-left dot. */
   --accent: #518ebc;
-  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --accent-soft: var(--accent);
   --methods: #70b8af;
   --research: #78acd5;
   --analysis: #929cd5;
@@ -19,6 +19,7 @@
   --evaluation: #9bbd78;
   --graph-arrow: #909090;
   --graph-focus: #777777;
+  --knowledge-domain: var(--accent);
   --graph-faded-bubble: .18;
   --graph-faded-arrow: .16;
   --font: "Segoe UI", Arial, sans-serif;
@@ -28,6 +29,7 @@
   --header-height: 108px;
   --hub-bar-height: 56px;
   --page-title-size: 36px;
+  --graph-caption-size: 21px;
   --page-heading-top: 80px;
   --radius: 5px;
 }

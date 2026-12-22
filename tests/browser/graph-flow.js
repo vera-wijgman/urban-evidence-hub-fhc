@@ -20,7 +20,12 @@ async (page) => {
   await page.setViewportSize({ width: 1600, height: 1050 });
   await page.goto(`${base}#/hub/graph`);
   await page.locator('.graph-view .node').last().waitFor({ state: 'attached' });
-  const data = await page.evaluate(() => fetch('data/evidence.json').then(response => response.json()));
+  const data = await page.evaluate(async () => {
+    const data = await fetch('data/evidence.json').then(response => response.json());
+    const { prepareEvidence } = await import('./js/studios.js');
+    prepareEvidence(data.items);
+    return data;
+  });
   const files = data.items.flatMap(item => item.files.map(file => ({ ...file.framework, file, item })));
   const byId = new Map(files.map(file => [file.id, file]));
   const groupKey = file => file.group ? `group:${file.projects.length ? file.projects.join('|') + ':' : ''}${file.group}` : file.id;
@@ -29,8 +34,8 @@ async (page) => {
   const drawer = page.locator('#evidence-detail');
   const graph = page.locator('.graph-view');
   check(await graph.locator('.node').count() === 660, 'All 660 exact framework files render');
-  check(await graph.locator('.cluster').count() === 296, 'The 296 compact project-scoped bubbles render');
-  check(await graph.locator('.relationship-arrow').count() === 48, 'All 48 typed group arrows render');
+  check(await graph.locator('.cluster').count() === 134, 'The 134 compact project-scoped bubbles render');
+  check(await graph.locator('.relationship-arrow').count() === 143, 'All 143 typed group arrows render');
   const legend = graph.getByRole('group', { name: 'Relationship legend' });
   check(await legend.isVisible() && await legend.locator('.relationship-key').count() === 3
     && !(await graph.textContent()).includes('Evidence groups'), 'The three relationship keys are always visible and the canvas has no duplicate title');
@@ -103,7 +108,13 @@ async (page) => {
   check(await graph.locator('.cluster[style*="display: none"]').count() > 0, 'Unconnected switch hides disconnected bubbles');
   await page.getByRole('switch', { name: 'Show unconnected evidence' }).check();
   check(await graph.locator('.cluster[style*="display: none"]').count() === 0, 'Unconnected switch restores them');
+  await page.reload();
+  await graph.locator('.node').last().waitFor({ state: 'attached' });
+  check(await page.getByRole('switch', { name: 'Show unconnected evidence' }).isChecked()
+    && await graph.locator('.cluster[style*="display: none"]').count() === 0,
+  'Saved graph URLs restore unconnected evidence after refresh');
   const mobility = page.locator('.tag-option[data-tag="Mobility"]');
+  if (await mobility.isHidden()) await page.locator('summary').filter({ hasText: 'Urban categories' }).click();
   await mobility.click();
   const count = Number((await page.locator('#result-count').textContent()).split(' ')[0]);
   check(count === files.filter(file => file.tags.includes('Mobility')).length, 'Shared include filters use exact file metadata');
@@ -111,7 +122,10 @@ async (page) => {
   await mobility.click();
   check(await mobility.getAttribute('aria-pressed') === 'true'
     && await mobility.locator('.filter-square').evaluate(square => getComputedStyle(square).backgroundImage.includes('repeating-linear-gradient'))
-    && (await page.evaluate(() => location.hash)).endsWith('?exclude=Mobility'),
+    && await page.evaluate(() => {
+      const params = new URLSearchParams(location.hash.split('?')[1]);
+      return params.get('exclude') === 'Mobility' && params.get('unconnected') === '1';
+    }),
   'Exclude mode moves the same tag from Include to Exclude and hatches the square');
   await page.getByRole('button', { name: 'Clear all filters', exact: true }).click();
   check(await page.locator('#result-count').textContent() === `${connectedCount} pieces of evidence`, 'Clearing filters restores the connected graph');

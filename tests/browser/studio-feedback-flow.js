@@ -7,7 +7,12 @@ async (page) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${base}#/home`);
   await page.locator('#home-graph-preview svg').waitFor();
-  const data = await page.evaluate(() => fetch('data/evidence.json').then(response => response.json()));
+  const data = await page.evaluate(async () => {
+    const data = await fetch('data/evidence.json').then(response => response.json());
+    const { prepareEvidence } = await import('./js/studios.js');
+    prepareEvidence(data.items);
+    return data;
+  });
   const files = data.items.flatMap(item => item.files.map(file => ({ ...file.framework, file })));
   const byId = new Map(files.map(file => [file.id, file]));
   const groupKey = file => file.group ? `group:${file.projects.length ? file.projects.join('|') + ':' : ''}${file.group}` : file.id;
@@ -16,11 +21,11 @@ async (page) => {
   const shown = await preview.locator('.cluster').evaluateAll(groups => groups.map(group => group.dataset.group));
   check(shown.length === connected.size && shown.every(key => connected.has(key)), 'Homepage preview shows exactly the connected bubbles');
   check(await preview.locator('.preview-node').count() === files.filter(file => connected.has(groupKey(file))).length, 'Preview includes the actual member files');
-  check(await preview.locator('.relationship-arrow').count() === 48, 'Preview renders the real typed graph arrows');
+  check(await preview.locator('.relationship-arrow').count() === 143, 'Preview renders the real typed graph arrows');
   check(await page.locator('.hero-copy #hub-introduction').count() === 1
     && await page.locator('.home-hero img, .hero-copy h2').count() === 0, 'Homepage places the introduction alongside the graph without a photo or secondary heading');
   check(await page.locator('[aria-labelledby="home-projects"] .person-card').count() === 0, 'Avatar colors apply to People cards only');
-  check(await page.locator('.hero-copy .eyebrow').textContent() === 'UrbanLab — Future Healthy Cities', 'Homepage uses the UrbanLab name');
+  check(await page.locator('.hero-copy .eyebrow').textContent() === 'UrbanLab – Future Healthy Cities', 'Homepage uses the UrbanLab name');
   check(!/master studio/i.test(await page.locator('body').innerText()), 'Old studio branding is absent from homepage copy');
   check(await page.locator('.site-footer span').textContent() === '© 2026 Team Urban Evidence Hub', 'Footer credits the team');
   check(await page.locator('.site-footer a').count() === 0, 'Footer displays the copyright credit');
@@ -155,7 +160,8 @@ async (page) => {
   check(JSON.stringify(sections) === JSON.stringify(['Partners','Tutors','Students']), 'People stacks Partners, Tutors and Students in order');
   check(await page.locator('.people-nav').count() === 0, 'People has no category tabs');
   const studentNames = await page.locator('#people-students h3').allTextContents();
-  check(studentNames.every(name => !name.includes(' ')), 'Student cards use only first names');
+  check(studentNames.includes('Anonymous student 1') && !studentNames.includes('Lara')
+    && studentNames.every(name => name === 'Anonymous student 1' || !name.includes(' ')), 'Student cards use first names and the full anonymous label');
   const tutorNames = await page.locator('#people-tutors .collection-card h3').allTextContents();
   check(JSON.stringify(tutorNames) === JSON.stringify(['Diana Carrillo Silva','Cem Ataman']), 'Tutor names are corrected and Kevin is removed');
   await page.locator('a[href="#/people/diana-carrillo-silva"]').click();
@@ -163,12 +169,12 @@ async (page) => {
   check(await page.locator('main .page-heading p').count() === 1, 'Updated tutor profile opens its introduction');
   await page.goto(`${base}#/people?category=partners`);
   await page.getByRole('heading', { name: 'Partners', exact: true }).waitFor();
-  check(await page.locator('#people-partners .collection-card h3').allTextContents().then(names => JSON.stringify(names) === JSON.stringify(['RIVM — Rijksinstituut voor Volksgezondheid en Milieu'])), 'Only RIVM is shown under People → Partners');
+  check(await page.locator('#people-partners .collection-card h3').allTextContents().then(names => JSON.stringify(names) === JSON.stringify(['RIVM – Rijksinstituut voor Volksgezondheid en Milieu'])), 'Only RIVM is shown under People → Partners');
   await page.goto(`${base}#/hub/list?include=Mobility`);
   await page.locator('.evidence-grid').waitFor();
   check(await page.evaluate(() => location.hash) === '#/hub/grid?include=Mobility', 'Old List links resolve to Grid without a List view');
   await page.goto(`${base}#/partners/rivm`);
-  await page.getByRole('heading', { name: 'RIVM — Rijksinstituut voor Volksgezondheid en Milieu', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'RIVM – Rijksinstituut voor Volksgezondheid en Milieu', exact: true }).waitFor();
   check((await page.evaluate(() => location.hash)).startsWith('#/people/rivm'), 'Existing partner links resolve to their People profiles');
 
   const mobile = [];

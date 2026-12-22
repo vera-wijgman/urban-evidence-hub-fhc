@@ -1,9 +1,11 @@
 // 1. Shared state and safe rendering helpers.
-import { site, projects, collections, buckets, tagGroups, relationshipTypes, peopleGroups, students } from './js/content.js';
+import { site, projects, collections, buckets, tagGroups, relationshipTypes, peopleGroups, configureStudios } from './js/content.js';
+import { prepareEvidence, projectLabel, studentName } from './js/studios.js';
 import { displayTitle, titleOf, bucketStyle, extensionOf, isImage, previewFile, projectAttachments, filterEvidence, readFilters, tagGridUrl } from './js/evidence.js';
-import { mountGraph, mountGraphPreview } from './js/graph.js?v=direct-links';
+import { mountGraph, mountGraphPreview } from './js/graph.js';
 import { frameworkEntries, relatedEntries } from './js/graph-data.js';
 import { createViewingHistory } from './js/viewing-history.js';
+import { toolCatalogue, youtubeEmbed } from './js/tools.js';
 
 const main = document.querySelector('#main');
 const detail = document.querySelector('#evidence-detail');
@@ -34,8 +36,17 @@ let returnFocus = null;
 let visibleCount = 36;
 let projectFiles = [];
 let activeProject;
+let tools = [];
+let toolObserver;
+let visibleProjectIndices = [];
 let projectHistory;
 let evidenceHistory = createViewingHistory();
+const projectPreloads = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) {
+    loadProjectVideo(entry.target);
+    projectPreloads.unobserve(entry.target);
+  }
+}, { rootMargin: '400px' });
 
 function cleanupGraph() {
   graphView?.destroy();
@@ -52,10 +63,10 @@ function collectionCard(item, type) {
   // Frame padded logos in SVG so the visible artwork aligns with the card title.
   const artwork = item.imageFrame
     ? `<svg class="collection-artwork" viewBox="${escape(item.imageFrame.viewBox)}" preserveAspectRatio="xMinYMid meet" aria-hidden="true"><image href="${safeUrl(item.image)}" width="${item.imageFrame.width}" height="${item.imageFrame.height}" /></svg>`
-    : `<img class="collection-artwork" src="${safeUrl(item.image)}" alt="" loading="lazy" width="640" height="360" />`;
+    : `<img class="collection-artwork" src="${safeUrl(item.image)}" alt="" loading="lazy" width="640" height="360" />${type === 'projects' && item.video ? `<video class="project-card-video" data-src="${safeUrl(item.video)}" muted loop playsinline preload="metadata" aria-hidden="true"></video>` : ''}`;
   const copyClass = item.logoOnly && item.image ? 'sr-only' : 'collection-card-copy';
   const contents = `${avatar && !item.image ? `<span class="person-avatar" style="--avatar:var(--${escape(avatar)})" aria-hidden="true"></span>` : ''}${item.image ? `<div class="collection-image${item.imageFrame ? ' partner-logo' : ''}">${artwork}</div>` : ''}
-    <div class="${copyClass}"><h3>${escape(item.title)}</h3>${metadata}</div>`;
+    <div class="${copyClass}"><h3>${escape(type === 'projects' ? projectLabel(item.title, item.year) : item.title)}</h3>${metadata}</div>`;
   return `<a class="collection-card${avatar ? ' person-card' : ''}" href="${href}">${contents}</a>`;
 }
 
@@ -78,7 +89,7 @@ function renderHome() {
       </a>
     </section>
     <div class="container">
-      ${collectionPreview('projects')}${collectionPreview('publications')}${collectionPreview('people', students)}
+      ${collectionPreview('projects')}${collectionPreview('publications')}${collectionPreview('people')}
     </div>`;
   mountGraphPreview(document.querySelector('#home-graph-preview'), { evidence: fileEvidence, links: fileLinks });
 }
@@ -112,12 +123,60 @@ function renderCollectionItem(type, id) {
   main.innerHTML = `<article class="container collection-page"><header class="page-heading"><h1>${escape(item.title)}</h1><p>${escape(item.description)}</p></header>${item.evidenceTag ? `<p><a class="text-link" href="${tagGridUrl(item.evidenceTag)}">Browse evidence by ${escape(item.title)} →</a></p>` : ''}<a class="text-link" href="${back}">← All ${type}</a></article>`;
 }
 
+// Dedicated tool pages launch one app, with copy beside portrait tools or above wide tools.
+function toolCard(tool) {
+  return `<a class="collection-card tool-card" href="#/tools/${tool.id}"><div class="collection-image"><img class="collection-artwork" src="${safeUrl(tool.image)}" alt="" loading="lazy" width="640" height="360" /></div><div class="collection-card-copy"><h3>${escape(tool.title)}</h3><div class="detail-tags">${tool.tags.map(tag => `<span class="tag">${escape(tag)}</span>`).join('')}</div>${tool.notebook ? '<p class="muted">Notebook version</p>' : ''}</div></a>`;
+}
+function renderTools(id) {
+  if (!id) {
+    main.innerHTML = `<section class="container collection-page"><header class="page-heading"><h1>Tools</h1><p>Explore the interactive tools developed in the UrbanLab.</p></header><div class="collection-grid">${tools.map(toolCard).join('')}</div></section>`;
+    return;
+  }
+  const tool = tools.find(tool => tool.id === id);
+  if (!tool) return renderNotFound();
+  document.title = `${tool.title} | ${site.title}`;
+  const sandbox = /^https?:/.test(tool.url) ? ' sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"' : '';
+  const frame = `<iframe class="tool-frame" title="${escape(tool.title)}" src="${safeUrl(tool.url)}" allow="geolocation 'self'; fullscreen"${sandbox} loading="lazy"></iframe>`;
+  const workspace = tool.viewport
+    ? `<div class="phone-preview" style="--phone-width:${tool.viewport.width}px;--phone-height:${tool.viewport.height}px;aspect-ratio:${tool.viewport.width}/${tool.viewport.height}">${frame}</div>` : frame;
+  main.innerHTML = `<article class="container tool-page">
+    <a class="text-link arrow-action" href="#/tools">${actionArrow('left')} All tools</a>
+    <div class="tool-layout ${tool.orientation}">
+      <header class="page-heading">
+        <h1>${escape(tool.title)}</h1><p>${escape(tool.description)}</p>
+        <div class="detail-tags">${tool.tags.map(tag => `<a class="tag" href="${tagGridUrl(tag)}">${escape(tag)}</a>`).join('')}</div>
+        <p><a class="text-link" href="${safeUrl(tool.url)}" target="_blank" rel="noopener noreferrer">${tool.notebook ? 'Download the Python notebook' : 'Open tool separately'}</a></p>
+        ${tool.evidenceId ? `<a class="text-link" href="${hubUrl('grid', new URLSearchParams({ evidence: tool.evidenceId }))}">View the evidence behind this tool</a>` : ''}
+      </header>
+      ${tool.notebook ? '<section class="notebook-status"><h2>Notebook version</h2><p>This simulation currently runs in Google Colab with the accompanying health and spatial-domain Excel datasets. Its interactive website version is being prepared.</p><p>The downloadable notebook retains the original methods and saved results.</p></section>' : workspace}
+    </div>
+  </article>`;
+  // Scale the complete phone canvas on narrow screens without shortening its viewport.
+  if (tool.viewport) {
+    const preview = main.querySelector('.phone-preview');
+    toolObserver = new ResizeObserver(() => preview.style.setProperty('--phone-scale', preview.clientWidth / tool.viewport.width));
+    toolObserver.observe(preview);
+  }
+}
+
+// Event pages reserve clear places for the poster and results without inventing uploads.
+function renderEvent(id) {
+  const item = collections.events.items.find(item => item.id === id);
+  if (!item) return renderNotFound();
+  main.innerHTML = `<article class="container collection-page"><header class="page-heading"><h1>${escape(item.title)}</h1><p>${escape(item.description)}</p></header><section class="year-section"><h2>Poster</h2>${item.poster ? `<a href="${safeUrl(item.poster.url)}"><img src="${safeUrl(item.poster.image || item.poster.url)}" alt="${escape(item.title)} poster" /></a>` : '<p class="muted">The event poster will appear here.</p>'}</section><section class="year-section"><h2>Hackathon results</h2>${item.results.length ? `<div class="collection-grid">${item.results.map(result => `<a class="collection-card" href="${safeUrl(result.url)}"><div class="collection-card-copy"><h3>${escape(result.title)}</h3></div></a>`).join('')}</div>` : '<p class="muted">The hackathon results will be collected here.</p>'}</section><a class="text-link arrow-action" href="#/events">${actionArrow('left')} All events</a></article>`;
+}
+
+// A living element dictionary renders the same components and tokens used on the site.
+function renderDesignSystem() {
+  main.innerHTML = `<article class="container collection-page element-dictionary"><header class="page-heading"><h1>Website elements</h1><p>The Urban Evidence Hub’s shared visual language.</p></header><section class="year-section"><h2>Colour palette</h2><div class="palette-samples">${['Accent', ...buckets].map(name => `<div><span style="background:var(--${name.toLowerCase()})"></span>${name}</div>`).join('')}</div></section><section class="year-section"><h2>Typography</h2><h1>Page title</h1><h2>Section title</h2><h3>Card title</h3><p>Body text uses the shared Segoe UI font family.</p><span class="tag">Tag text</span></section><section class="year-section"><h2>Navigation arrows</h2><div class="element-actions"><a class="text-link arrow-action" href="#/projects">View all projects ${actionArrow()}</a><a class="text-link arrow-action" href="#/projects">${actionArrow('left')} All projects</a><a class="text-link arrow-action" href="#/hub/grid">Show more evidence ${actionArrow('down')}</a></div></section><section class="year-section"><h2>Cards and tags</h2><div class="collection-grid">${collectionCard(projects[0], 'projects')}${toolCard(tools[0])}${collectionCard(collections.people.items[0], 'people')}</div></section></article>`;
+}
+
 // Project viewer: large selected file, project information on the right, all files below.
 function renderProject(id) {
   const project = projects.find(item => item.id === id);
   if (!project) return renderNotFound();
   activeProject = project;
-  document.title = `${project.title} | ${site.title}`;
+  document.title = `${projectLabel(project.title, project.year)} | ${site.title}`;
   projectFiles = projectAttachments(evidence, project.tag);
   const selected = projectFiles.findIndex(entry => (entry.item.id === route.params.get('evidence') && entry.fileIndex === Number(route.params.get('file') || 0)) || entry.file.framework?.id === route.params.get('evidence'));
   projectHistory = createViewingHistory(selected);
@@ -132,12 +191,26 @@ function renderProject(id) {
       <div id="project-info" class="project-info" role="region" aria-label="Project information"></div>
       <div id="project-stage" class="project-stage" tabindex="-1"></div>
     </div>
+    ${renderProjectTools(project)}
     <section class="project-files" aria-labelledby="project-files-title">
       <h2 id="project-files-title">Project evidence</h2>
-      ${projectFiles.length ? `<div class="evidence-grid">${projectFiles.map((entry, index) => evidenceCard(entry.item, { ...entry, index })).join('')}</div>` : '<p class="muted">No project files have been added yet.</p>'}
+      <div class="project-browser"><aside class="filters" aria-label="Project evidence filters"><details class="filter-container"${mobileViewport.matches ? '' : ' open'}><summary class="mobile-filter-summary">Filters</summary><div id="filter-controls"></div></details></aside><div class="project-evidence-content">${searchToolbar()}<div id="active-filters" class="active-filters"></div><p id="result-count" class="result-count" role="status"></p><div id="hub-results"></div></div></div>
     </section>
   </article>`;
+  renderFilters();
+  document.querySelector('#sort').value = route.filters.sort;
+  renderResults();
   selectProjectFile(selected, false);
+}
+
+// A single workspace keeps app downloads out of the initial page and replaces the previous tool.
+function renderProjectTools(project) {
+  const matching = tools.filter(tool => tool.project?.id === project.id);
+  if (!matching.length) return '';
+  return `<section class="project-tools" aria-labelledby="project-tools-title">
+    <h2 id="project-tools-title">Interactive tools</h2>
+    <div class="collection-grid">${matching.map(toolCard).join('')}</div>
+  </section>`;
 }
 
 function selectProjectFile(index, syncUrl = true) {
@@ -147,24 +220,29 @@ function selectProjectFile(index, syncUrl = true) {
   const project = activeProject;
   const panel = document.querySelector('#project-info');
   panel.closest('.project-display').classList.toggle('is-file-open', Boolean(entry));
-  document.querySelector('#project-stage').innerHTML = entry ? renderPreview(file, file === previewFile(item) ? item.thumbnail : '') : `<img class="project-overview" src="${safeUrl(activeProject.image)}" alt="${escape(activeProject.title)} project overview" />`;
+  const video = youtubeEmbed(project.youtubeId);
+  document.querySelector('#project-stage').innerHTML = entry ? renderPreview(file, file === previewFile(item) ? item.thumbnail : '')
+    : video ? `<iframe class="project-overview project-film" src="${safeUrl(video)}" title="${escape(project.title)} project film" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
+      : project.video ? `<video class="project-overview" src="${safeUrl(project.video)}" poster="${safeUrl(project.image)}" autoplay muted loop playsinline controls></video>` : `<img class="project-overview" src="${safeUrl(project.image)}" alt="${escape(project.title)} project overview" />`;
   selectedId = item?.id || null;
   panel.setAttribute('aria-label', entry ? 'Evidence details' : 'Project information');
-  panel.innerHTML = entry ? evidenceDetails(item, file) : `<p class="eyebrow">Studio ${project.year}</p><h1 id="project-title">${escape(project.title)}</h1><p>${escape(project.description)}</p><h2>Project team</h2><p>${project.members.map(name => escape(name.split(' ')[0])).join(' · ')}</p>`;
+  panel.innerHTML = entry ? evidenceDetails(item, file) : `<p class="eyebrow">Studio ${project.year}</p><h1 id="project-title">${escape(projectLabel(project.title, project.year))}</h1><p>${escape(project.description)}</p><h2>Project team</h2><p>${project.members.map(name => escape(studentName(name))).join(' · ')}</p>`;
   document.querySelector('.project-controls').hidden = !entry && !projectHistory.canBack && !projectHistory.canForward;
   document.querySelector('#project-position').textContent = entry ? `${index + 1} of ${projectFiles.length}` : `${projectFiles.length} files`;
   document.querySelector('.project-sequence').hidden = !entry;
-  document.querySelector('[data-project-step="-1"]').disabled = index <= 0;
-  document.querySelector('[data-project-step="1"]').disabled = index >= projectFiles.length - 1;
+  const visiblePosition = visibleProjectIndices.indexOf(index);
+  document.querySelector('[data-project-step="-1"]').disabled = visiblePosition <= 0;
+  document.querySelector('[data-project-step="1"]').disabled = visiblePosition < 0 || visiblePosition >= visibleProjectIndices.length - 1;
   document.querySelector('.project-controls [data-step="-1"]').disabled = !projectHistory.canBack;
   document.querySelector('.project-controls [data-step="1"]').disabled = !projectHistory.canForward;
   document.querySelectorAll('[data-project-file]').forEach(button => button.setAttribute('aria-pressed', String(Number(button.dataset.projectFile) === index)));
-  route.params = entry ? new URLSearchParams({ evidence: item.id, file: fileIndex }) : new URLSearchParams();
+  route.params.delete('evidence'); route.params.delete('file');
+  if (entry) { route.params.set('evidence', file.framework?.id || item.id); route.params.set('file', fileIndex); }
   if (syncUrl) history.replaceState(null, '', `#/projects/${activeProject.id}${route.params.size ? '?' + route.params : ''}`);
 }
 
 function stepProjectFile(step) {
-  const index = projectHistory.current + step;
+  const index = visibleProjectIndices[visibleProjectIndices.indexOf(projectHistory.current) + step];
   if (projectHistory.current >= 0 && projectFiles[index]) selectProjectFile(index);
 }
 
@@ -174,12 +252,19 @@ function closeProjectFile() {
   card?.focus();
 }
 
+function searchToolbar() {
+  return `<div class="hub-toolbar"><form id="evidence-search" class="search-field" role="search"><label class="sr-only" for="evidence-query">Search evidence</label><span aria-hidden="true">⌕</span><input id="evidence-query" type="search" placeholder="Search evidence…" value="${escape(route.filters.q)}" /><button type="submit" class="search-submit">Search</button></form><label class="sort-label">Sort <select id="sort"><option value="title">Title A–Z</option><option value="bucket">Bucket</option><option value="newest">Newest first</option></select></label></div>`;
+}
+function filterEntries() {
+  return route.page === 'projects' ? projectFiles.map(({ item, file, fileIndex }) => ({ ...file.framework, id: file.framework?.id || `${item.id}-${fileIndex}`, item, file, files: [file] })) : fileEvidence;
+}
+
 // 3. Hub shell and collapsible include/exclude filters.
 function renderHub() {
   main.innerHTML = `<section class="hub-page${route.view === 'graph' ? ' graph-hub' : ''}">
     <header class="hub-header"><h1 id="hub-title">Hub</h1><p id="hub-description">${site.hubDescription}</p></header>
     <div class="hub-layout"><aside class="filters" aria-label="Evidence filters"><details class="filter-container" open><summary class="mobile-filter-summary">Filters</summary><div id="filter-controls"></div></details></aside>
-      <div class="hub-content"><div class="hub-toolbar"><form id="evidence-search" class="search-field" role="search"><label class="sr-only" for="evidence-query">Search evidence</label><span aria-hidden="true">⌕</span><input id="evidence-query" type="search" placeholder="Search evidence…" value="${escape(route.filters.q)}" /><button type="submit" class="search-submit">Search</button></form><label class="sort-label">Sort <select id="sort"><option value="title">Title A–Z</option><option value="bucket">Bucket</option><option value="newest">Newest first</option></select></label></div>
+      <div class="hub-content">${searchToolbar()}
         <div id="active-filters" class="active-filters"></div><p id="result-count" class="result-count" role="status" aria-live="polite"></p>
         <div id="hub-results"></div>
       </div>
@@ -197,30 +282,32 @@ function renderHub() {
 
 function renderFilters() {
   const { filters } = route;
+  const categories = ['Knowledge domains', 'Evidence buckets', 'Project group', 'Impact health domain', 'Content type', 'Scale', 'Source', 'Studio', 'Author']
+    .map(name => [name, name === 'Evidence buckets' ? buckets : tagGroups[name]]);
+  const expandProjects = filters.include.some(tag => /^Studio \d{4}$/.test(tag));
   const counts = new Map();
-  (route.view === 'graph' ? fileEvidence : evidence).forEach(item => item.tags.forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1)));
-  document.querySelector('#filter-controls').innerHTML = `${route.view === 'graph' ? '<div class="filter-heading graph-filter-header"><h2>Filters</h2><label class="connection-toggle"><span>Unconnected</span><input data-graph="show-unconnected" type="checkbox" role="switch" aria-label="Show unconnected evidence" /><span class="switch-track" aria-hidden="true"></span></label></div>' : ''}
-    <details class="filter-group" open><summary>Evidence buckets<span class="group-indicator" aria-hidden="true"></span></summary>
-      <div class="bucket-filters">${buckets.map(bucket => `<label><input type="checkbox" style="${bucketStyle(bucket)}" data-bucket="${bucket}" ${!filters.buckets.length || filters.buckets.includes(bucket) ? 'checked' : ''} />${bucket}</label>`).join('')}</div>
-    </details>
-    <div class="filter-heading tag-heading"><h2>Filter by tags</h2></div>
+  filterEntries().forEach(item => item.tags.forEach(tag => counts.set(tag, (counts.get(tag) || 0) + 1)));
+  document.querySelector('#filter-controls').innerHTML = `<div class="filter-heading"><h2>Filters</h2></div>
     <div class="tag-modes" role="group" aria-label="Tag filter mode">
       <button type="button" data-tag-mode="include" aria-pressed="${route.tagMode === 'include'}">Include</button>
       <button type="button" data-tag-mode="exclude" aria-pressed="${route.tagMode === 'exclude'}">Exclude</button>
     </div>
-    ${Object.entries(tagGroups).map(([group, tags], index) => `<details class="filter-group"${index === 0 ? ' open' : ''}><summary>${group}<span class="group-indicator" aria-hidden="true"></span></summary><div class="tag-options">${tags.map(tag => `<button class="tag-option" type="button" data-tag="${escape(tag)}" aria-pressed="false">
-      <span class="filter-square" aria-hidden="true"></span><span>${escape(tag.replace(/^Group \d: /, ''))}</span><small class="tag-total" aria-hidden="true">${counts.get(tag) || 0}</small><span class="sr-only tag-state" hidden>Excluded</span>
+    ${categories.map(([group, tags]) => `<details class="filter-group"${group === 'Knowledge domains' || (group === 'Project group' && expandProjects) ? ' open' : ''}><summary>${group}<span class="group-indicator" aria-hidden="true"></span></summary><div class="tag-options">${tags.map(tag => `<button class="tag-option" type="button" data-tag="${escape(tag)}" aria-pressed="false">
+      <span class="filter-square" aria-hidden="true"></span><span>${escape(tag)}</span><small class="tag-total" aria-hidden="true">${counts.get(tag) || 0}</small><span class="sr-only tag-state" hidden>Excluded</span>
     </button>`).join('')}</div></details>`).join('')}
     <button type="button" class="clear-filters" data-clear>Clear all filters <span aria-hidden="true">↺</span></button>`;
 }
 
 function renderResults() {
-  const results = filterEvidence(evidence, route.filters);
+  const results = filterEvidence(filterEntries(), route.filters);
   const target = document.querySelector('#hub-results');
   const query = route.view === 'grid' ? route.filters.q : '';
-  document.querySelector('#hub-title').textContent = query ? `Results for “${query}”` : 'Hub';
-  document.querySelector('#hub-description').hidden = Boolean(query);
+  if (document.querySelector('#hub-title')) {
+    document.querySelector('#hub-title').textContent = query ? `Results for “${query}”` : 'Hub';
+    document.querySelector('#hub-description').hidden = Boolean(query);
+  }
   document.querySelector('#result-count').textContent = `${results.length} ${results.length === 1 ? 'piece' : 'pieces'} of evidence`;
+  const studios = route.filters.include.filter(value => /^Studio \d{4}$/.test(value));
   document.querySelectorAll('.tag-option[data-tag]').forEach(button => {
     const { tag } = button.dataset;
     const excluded = route.filters.exclude.includes(tag);
@@ -228,33 +315,44 @@ function renderResults() {
     button.dataset.selection = excluded ? 'exclude' : included ? 'include' : '';
     button.setAttribute('aria-pressed', String(excluded || included));
     button.querySelector('.tag-state').hidden = !excluded;
+    if (/ – \d{4}$/.test(tag)) {
+      button.hidden = studios.length > 0 && !studios.includes(`Studio ${tag.match(/\d{4}$/)[0]}`);
+      if (studios.length) button.closest('details').open = true;
+    }
   });
   document.querySelector('#active-filters').innerHTML = ['include', 'exclude'].flatMap(mode => route.filters[mode].map(tag => `<button class="filter-chip ${mode}" type="button" data-tag="${escape(tag)}" data-mode="${mode}" aria-label="Remove ${mode} filter: ${escape(tag)}">${mode === 'exclude' ? 'Exclude: ' : ''}${escape(tag)}</button>`)).join('');
-  if (route.view === 'graph') {
+    if (route.page === 'hub' && route.view === 'graph') {
     if (graphView) graphView.update(route.filters);
     else graphView = mountGraph(target, { evidence: fileEvidence, links: fileLinks, filters: route.filters,
       controls: document.querySelector('#filter-controls'), drawer: detail,
       onSelect: openGraphDetail, onClear: () => closeDetail(false),
+      chain: route.params.get('chain') === 'all',
       onCount: count => { document.querySelector('#result-count').textContent = `${count} pieces of evidence`; } });
+    const search = document.querySelector('#evidence-search');
+    target.querySelector('[data-graph="search-slot"]').append(search);
     return;
   }
+  if (route.page === 'projects') visibleProjectIndices = results.map(result => projectFiles.findIndex(entry => entry.file === result.file));
   if (!results.length) {
     target.innerHTML = `<div class="no-results"><h2>No matching evidence</h2><p>Try another search or remove a filter.</p><button class="button secondary" type="button" data-clear>Clear search and filters</button></div>`;
     return;
   }
-  target.innerHTML = `<div class="evidence-grid">${results.slice(0, visibleCount).map(item => evidenceCard(item)).join('')}</div>${results.length > visibleCount ? `<div class="load-more"><button type="button" class="arrow-action" data-more>Show more evidence ${actionArrow('down')}</button><span class="muted">Showing ${visibleCount} of ${results.length}</span></div>` : ''}`;
+  target.innerHTML = `<div class="evidence-grid">${results.slice(0, visibleCount).map(entry => {
+    const index = route.page === 'projects' ? projectFiles.findIndex(file => file.file === entry.file) : undefined;
+    return evidenceCard(entry.item, { file: entry.file, bucket: entry.bucket, index, evidenceId: entry.id, title: entry.title });
+  }).join('')}</div>${results.length > visibleCount ? `<div class="load-more"><button type="button" class="arrow-action" data-more>Show more evidence ${actionArrow('down')}</button><span class="muted">Showing ${visibleCount} of ${results.length}</span></div>` : ''}`;
 }
 
-function evidenceCard(item, { file = previewFile(item), index, bucket = item.bucket } = {}) {
+function evidenceCard(item, { file = previewFile(item), index, bucket = item.bucket, evidenceId = item.id, title: providedTitle } = {}) {
   const format = file ? extensionOf(file).toUpperCase() : 'FILE';
   const inProject = index !== undefined;
-  const title = inProject ? displayTitle(file.framework?.title || file.fileName) : titleOf(item);
+  const title = displayTitle(providedTitle || file.framework?.title || file.fileName || item.title);
   const preview = file?.framework?.preview;
-  const image = (file === previewFile(item) ? item.thumbnail : '') || file?.previewUrl || (isImage(file) && file.available !== false ? file.fileUrl : '');
+  const image = file?.previewUrl || (file === previewFile(item) ? item.thumbnail : '') || (isImage(file) && file.available !== false ? file.fileUrl : '');
   const artwork = preview?.kind === 'table' && preview.rows?.length ? tableThumbnail(preview.rows)
     : image ? `<img src="${safeUrl(image)}" alt="" loading="lazy" width="400" height="260" />`
     : `<span class="file-placeholder"><span class="file-glyph" aria-hidden="true">▤</span>${escape(format)}</span>`;
-  const action = inProject ? `data-project-file="${index}" aria-pressed="false"` : `data-evidence="${escape(item.id)}" aria-haspopup="dialog"`;
+  const action = inProject ? `data-project-file="${index}" aria-pressed="false"` : `data-evidence="${escape(evidenceId)}" aria-haspopup="dialog"`;
   return `<button type="button" class="evidence-card" style="${bucketStyle(bucket)}" ${action} aria-label="${inProject ? 'Preview' : 'View details:'} ${escape(title)}">
     <span class="evidence-thumbnail">${artwork}</span>
     <span class="evidence-card-copy"><span class="bucket-badge">${escape(bucket)}</span><span class="evidence-title">${escape(title)}</span></span>
@@ -276,8 +374,12 @@ function updateFilters() {
   for (const [key, values] of [['bucket', filters.buckets], ['include', filters.include], ['exclude', filters.exclude]]) values.forEach(value => params.append(key, value));
   if (selectedId) params.set('evidence', selectedId);
   if (route.params.has('group')) params.set('group', route.params.get('group'));
+  const unconnected = document.querySelector('[data-graph="show-unconnected"]');
+  if (unconnected?.checked || (!unconnected && route.params.get('unconnected') === '1')) params.set('unconnected', '1');
+  const scope = document.querySelector('[data-graph="connection-scope"]');
+  if (scope?.checked || (!scope && route.params.get('chain') === 'all')) params.set('chain', 'all');
   route.params = params;
-  history.replaceState(null, '', hubUrl(route.view, params));
+  history.replaceState(null, '', route.page === 'projects' ? `#/projects/${activeProject.id}?${params}` : hubUrl(route.view, params));
   syncHubLinks();
   visibleCount = 36;
   renderResults();
@@ -364,7 +466,13 @@ function openGraphDetail(group, node, arrows) {
       .map(arrow => backward ? arrow.sourceGroup : arrow.targetGroup).map(other => ({ id: other.key, title: other.name }));
     return linkedItemsSection(backward ? type.incoming : type.label, entries, 'data-graph-group');
   })).join('');
-  showDetail(`<div class="detail-top"><span class="eyebrow">Evidence group</span><button type="button" class="close-detail" data-close aria-label="Close evidence details">×</button></div><h2 id="detail-title" tabindex="-1">${escape(displayTitle(group.name))}</h2>${linkedItemsSection('Evidence in this bubble', group.members)}${relations}`);
+  const isDomain = group.kind === 'domain' || group.kind === 'subdomain';
+  const label = group.kind === 'domain' ? 'Knowledge domain' : group.kind === 'subdomain' ? 'Knowledge subdomain' : group.kind === 'item' ? 'Item group' : 'Evidence group';
+  const members = isDomain
+    ? (group.parent ? linkedItemsSection('Main domain', [{ id: group.parent.key, title: group.parent.name }], 'data-graph-group') : '')
+      + linkedItemsSection(group.kind === 'domain' && group.topics.some(topic => topic.kind === 'subdomain') ? 'Subdomains' : 'Topics in this domain', group.topics.filter(topic => topic.visible).map(topic => ({ id: topic.key, title: topic.title || topic.name })), 'data-graph-group')
+    : linkedItemsSection('Evidence in this bubble', group.members);
+  showDetail(`<div class="detail-top"><span class="eyebrow">${label}</span><button type="button" class="close-detail" data-close aria-label="Close evidence details">×</button></div><h2 id="detail-title" tabindex="-1">${escape(displayTitle(group.name))}</h2>${members}${relations}`);
 }
 
 function openDetail(id, focus = true, fileIndex) {
@@ -432,6 +540,9 @@ function setHubMenu(open) {
 }
 
 function renderRoute() {
+  toolObserver?.disconnect();
+  toolObserver = null;
+  projectPreloads.disconnect();
   cleanupGraph();
   closeDetail(false, false);
   const [path, query = ''] = location.hash.slice(1).split('?');
@@ -460,14 +571,18 @@ function renderRoute() {
   document.querySelector('#main-nav').classList.remove('is-open');
   document.querySelector('.menu-button').setAttribute('aria-expanded', 'false');
   document.querySelector('#global-search').value = params.get('q') || '';
-  const pageTitles = { home: site.subtitle, hub: 'Hub' };
+  const pageTitles = { home: site.subtitle, hub: 'Hub', tools: 'Tools', 'design-system': 'Website elements' };
   document.title = `${collections[route.page]?.title || pageTitles[route.page] || 'Page not found'} | ${site.title}`;
   if (route.page === 'home') renderHome();
   else if (route.page === 'hub') renderHub();
   else if (route.page === 'projects' && parts[1]) renderProject(parts[1]);
+  else if (route.page === 'tools') renderTools(parts[1]);
+  else if (route.page === 'events' && parts[1]) renderEvent(parts[1]);
+  else if (route.page === 'design-system') renderDesignSystem();
   else if (collections[route.page] && parts[1]) renderCollectionItem(route.page, parts[1]);
   else if (collections[route.page]) renderCollection(route.page);
   else renderNotFound();
+  main.querySelectorAll('.project-card-video').forEach(video => projectPreloads.observe(video));
   const peopleSection = route.page === 'people' && document.getElementById(`people-${params.get('category')}`);
   if (peopleSection) peopleSection.scrollIntoView({ block: 'start' });
   else window.scrollTo(0, 0);
@@ -510,10 +625,13 @@ document.addEventListener('click', event => {
     document.querySelectorAll('.evidence-card')[visibleCount - 36]?.focus({ preventScroll: true });
   } else if (button.hasAttribute('data-clear')) {
     route.filters = readFilters(new URLSearchParams());
+    route.params.delete('unconnected');
+    route.params.delete('chain');
     route.tagMode = 'include';
     document.querySelector('#evidence-query').value = '';
     document.querySelector('#sort').value = 'title';
-    cleanupGraph();
+    const scope = document.querySelector('[data-graph="connection-scope"]');
+    if (scope) scope.checked = false;
     closeDetail(false);
     renderFilters();
     updateFilters();
@@ -551,6 +669,41 @@ hubNav.addEventListener('keydown', event => {
   }
 });
 
+// Prepare nearby project videos before hover, keeping one observer and shared card listeners.
+function loadProjectVideo(video) {
+  if (video.src) return;
+  video.src = video.dataset.src;
+  video.load();
+}
+
+function previewProject(event, playing) {
+  if (event.pointerType === 'touch') return;
+  const card = event.target.closest('.collection-card');
+  const video = card?.querySelector('.project-card-video');
+  if (!video || card.contains(event.relatedTarget)) return;
+  card.dataset.previewActive = playing ? 'true' : '';
+  if (playing) {
+    video.muted = true;
+    video.preload = 'auto';
+    loadProjectVideo(video);
+    video.play().then(() => {
+      if (card.dataset.previewActive) card.classList.add('is-previewing');
+      else video.pause();
+    }).catch(() => card.classList.remove('is-previewing'));
+  } else {
+    video.pause();
+    card.classList.remove('is-previewing');
+    if (video.readyState) video.currentTime = 0;
+  }
+}
+document.addEventListener('pointerover', event => previewProject(event, true));
+document.addEventListener('pointerout', event => previewProject(event, false));
+document.addEventListener('focusin', event => previewProject(event, true));
+document.addEventListener('focusout', event => previewProject(event, false));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) document.querySelectorAll('.project-card-video').forEach(video => video.pause());
+});
+
 document.addEventListener('submit', event => {
   if (event.target.id === 'site-search') {
     event.preventDefault();
@@ -564,7 +717,8 @@ document.addEventListener('submit', event => {
 });
 
 document.addEventListener('change', event => {
-  if (event.target.hasAttribute('data-bucket')) {
+  if (event.target.matches('[data-graph="show-unconnected"], [data-graph="connection-scope"]')) updateFilters();
+  else if (event.target.hasAttribute('data-bucket')) {
     const checked = [...document.querySelectorAll('[data-bucket]:checked')].map(input => input.dataset.bucket);
     // A sentinel distinguishes "no buckets" from the default "all buckets".
     route.filters.buckets = checked.length === buckets.length ? [] : checked.length ? checked : ['none'];
@@ -597,6 +751,13 @@ document.addEventListener('error', event => {
   image.parentElement.append(note);
 }, true);
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && route.page === 'hub' && route.view === 'graph') {
+    event.preventDefault();
+    if (!detail.hidden) closeDetail();
+    else if (graphView?.fullscreen) graphView.exitFullscreen();
+    else graphView?.fit();
+    return;
+  }
   if (event.key === 'Escape' && hubNav.classList.contains('is-open') && route.page !== 'hub') {
     hubLink.focus();
     setHubMenu(false);
@@ -632,13 +793,15 @@ window.addEventListener('hashchange', renderRoute);
 
 // 7. Load the generated evidence snapshot; the public site needs no build tools.
 try {
-  const response = await fetch('data/evidence.json');
+  const response = await fetch(`data/evidence.json${new URL(import.meta.url).search}`);
   if (!response.ok) throw new Error(`Evidence request failed (${response.status})`);
   const data = await response.json();
-  evidence = data.items;
+  evidence = prepareEvidence(data.items);
+  configureStudios(evidence);
   links = data.links;
   fileLinks = data.fileLinks;
   fileEvidence = frameworkEntries(evidence);
+  tools = toolCatalogue(fileEvidence);
   evidenceByFile = new Map(fileEvidence.map(entry => [entry.id, entry]));
   renderRoute();
 } catch (error) {

@@ -3,5 +3,25 @@
   X-Robots-Tag: noindex, nofollow
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://urban-evidence-hub-fhc-files.netlify.app; media-src 'self' https://urban-evidence-hub-fhc-files.netlify.app; frame-src 'self' https://urban-evidence-hub-fhc-files.netlify.app https://daily-routine-routes.pages.dev https://health-island-planner.pages.dev https://intervention-prioritizer-map.pages.dev https://wellway.v-wijgman.workers.dev; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://urban-evidence-hub-fhc-files.netlify.app; media-src 'self' https://urban-evidence-hub-fhc-files.netlify.app; frame-src 'self' https://www.youtube-nocookie.com https://urban-evidence-hub-fhc-files.netlify.app https://daily-routine-routes.pages.dev https://health-island-planner.pages.dev https://intervention-prioritizer-map.pages.dev https://wellway.v-wijgman.workers.dev; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+
+# The active source table is downloadable without retaining an older cached revision.
+/data/framework.xlsx
+  Cache-Control: no-cache
+  Content-Disposition: attachment; filename="Urban Evidence Hub framework.xlsx"
+
+# Health Islands exports also contain inline application code and embedded data.
+/tools/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.basemaps.cartocdn.com https://service.pdok.nl https://server.arcgisonline.com https://images.mapillary.com; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests
+
+# WHO has a narrower set of tile providers.
+/tools/who-analysis/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.basemaps.cartocdn.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests
+
+# Pathfinder uses browser-side routing requests and map tiles, without a Lovable backend.
+/tools/pathfinder/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://router.project-osrm.org; frame-ancestors 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests
